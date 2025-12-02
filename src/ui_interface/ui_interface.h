@@ -1,0 +1,1 @@
+void ui_create_tech_background(void);
