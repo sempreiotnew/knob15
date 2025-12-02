@@ -20,12 +20,30 @@ static const NimBLEAdvertisedDevice* targetDevice = nullptr;
 static NimBLEClient* client = nullptr;
 float temperature = 0, pressure = 0, humidity = 0, iaq = 0, gasResistance = 0, co2 = 0, voc = 0;
 
+static unsigned long lastTouchMillis = 0;
+static const unsigned long SCREEN_TIMEOUT_MS = 60000UL; // 1 minute
+static bool screenIsOff = false;
+
+static esp_panel::drivers::LCD *lcd_ptr = nullptr;
+
 lv_obj_t *labelTemperature;
 lv_obj_t *labelHumidity;
 lv_obj_t *labelPressure;
 lv_obj_t *labelIAQ;
 lv_obj_t *labelGasResistance;
 
+static void touch_wake_cb(lv_event_t *e)
+{
+    lastTouchMillis = millis();
+
+    Serial.println("Screen TOUCHED");
+    if (screenIsOff && lcd_ptr) {
+        // Restore brightness
+        lcd_ptr->setDisplayOnOff(true);
+        screenIsOff = false;
+        Serial.println("💡 SCREEN ON (touch)");
+    }
+}
 
 /**
 /* To use the built-in examples and demos of LVGL uncomment the includes below respectively.
@@ -149,6 +167,9 @@ static void LongPressStartCb(void *button_handle, void *usr_data) {
     lvgl_port_unlock();
 }
 
+
+
+
 void setup()
 {
     Serial.begin(115200);
@@ -174,8 +195,16 @@ void setup()
 #endif
     assert(board->begin());
 
+    lcd_ptr = board->getLCD();
+
+    // Initialize last activity
+    lastTouchMillis = millis();
+
+    // Attach touch event to screen
+    
     Serial.println("Initializing LVGL");
     lvgl_port_init(board->getLCD(), board->getTouch());
+    lv_obj_add_event_cb(lv_scr_act(), touch_wake_cb, LV_EVENT_PRESSED, NULL);
 
     /*knob initialization*/
     Serial.println("Initialize Knob device");
@@ -248,4 +277,14 @@ void loop()
         client = connectToServer(notifyCallback);
     } 
     delay(1000);
+
+    if (!screenIsOff && (millis() - lastTouchMillis > SCREEN_TIMEOUT_MS)) {
+        if (lcd_ptr) {
+            lcd_ptr->setDisplayOnOff(false);
+            screenIsOff = true;
+            Serial.println("🕶 SCREEN OFF (timeout)");
+        }
+    }
+
+    Serial.println("debug");
 }
