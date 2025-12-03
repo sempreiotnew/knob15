@@ -26,6 +26,8 @@ static bool screenIsOff = false;
 
 static esp_panel::drivers::LCD *lcd_ptr = nullptr;
 
+static void gesture_event_cb(lv_event_t * e);
+static void touch_wake_cb(lv_event_t *e);
 
 static void touch_wake_cb(lv_event_t *e)
 {
@@ -133,6 +135,7 @@ static void SingleClickCb(void *button_handle, void *usr_data) {
     // Serial.println("Button Single Click");
     lvgl_port_lock(-1);
     // LVGL_button_event((void*)BUTTON_SINGLE_CLICK);
+    ESP.restart();
     lvgl_port_unlock();
 }
 
@@ -153,6 +156,11 @@ static void LongPressStartCb(void *button_handle, void *usr_data) {
 lv_obj_t *screen_details;
 lv_obj_t *screen_settings;
 
+void set_call_back(lv_obj_t *src){
+    attach_gesture(src, touch_wake_cb);
+    attach_gesture(src, gesture_event_cb);
+}
+
 void screen(){
     
 
@@ -161,7 +169,11 @@ void screen(){
     lv_obj_t *label_details = lv_label_create(screen_details);
     lv_label_set_text(label_details, "DETAIL SCREEN");
     lv_obj_center(label_details);
+    set_call_back(screen_details);
 }
+
+
+
 
 static void gesture_event_cb(lv_event_t * e)
 {
@@ -179,25 +191,27 @@ static void gesture_event_cb(lv_event_t * e)
             currentScreen = 1;
         }
         else if(currentScreen == 1) {
-            lv_disp_load_scr(screen_details);
-            currentScreen = 2;
-        }
-    }
-
-    else if(dir == LV_DIR_LEFT) {
-        Serial.println("⬅️  Swipe LEFT");
-        Serial.println(currentScreen);
-
-        if(currentScreen == 2) {
-            lv_disp_load_scr(screen_details);
-            currentScreen = 1;
-        }
-        else if(currentScreen == 1) {
-            lv_disp_load_scr(screen_details);
+            lv_disp_load_scr(screen_main);
             currentScreen = 0;
         }
     }
+
+    // else if(dir == LV_DIR_LEFT) {
+    //     Serial.println("⬅️  Swipe LEFT");
+    //     Serial.println(currentScreen);
+
+    //     if(currentScreen == 2) {
+    //         lv_disp_load_scr(screen_details);
+    //         currentScreen = 1;
+    //     }
+    //     else if(currentScreen == 1) {
+    //         lv_disp_load_scr(screen_details);
+    //         currentScreen = 0;
+    //     }
+    // }
 }
+
+
 
 
 void setup()
@@ -234,10 +248,9 @@ void setup()
     
     Serial.println("Initializing LVGL");
     lvgl_port_init(board->getLCD(), board->getTouch());
-    
+    create_main_screen();
     lv_obj_t *logo = get_logo_no_shadow();
-    lv_obj_add_event_cb(lv_scr_act(), touch_wake_cb, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(lv_scr_act(), gesture_event_cb, LV_EVENT_GESTURE, NULL);
+    set_call_back(screen_main);
 
 
 
@@ -277,6 +290,7 @@ void loop()
         client = connectToServer(notifyCallback);
         hide_loading();
         create_labels_ui();
+        currentScreen == 0;
     } 
     delay(1000);
 

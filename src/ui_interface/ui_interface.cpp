@@ -10,7 +10,18 @@ lv_obj_t *labelIAQ = nullptr;
 lv_obj_t *labelGasResistance = nullptr;
 lv_obj_t *labelLoading = nullptr;
 
+lv_obj_t *screen_main = nullptr;
+
 LV_IMG_DECLARE(logo_no_shadow);
+
+lv_obj_t * create_main_screen(){
+    screen_main = lv_obj_create(NULL);
+    lv_obj_set_style_bg_color(screen_main, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(screen_main, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(screen_main, lv_color_white(), 0);
+    lv_disp_load_scr(screen_main);
+    return screen_main;
+}
 
 void create_labels_ui() {
     lvgl_port_lock(-1);
@@ -19,30 +30,29 @@ void create_labels_ui() {
         lv_obj_del(labelLoading);
         labelLoading = nullptr;
     } 
-    
 
     // Gas Resistance
-    labelGasResistance = lv_label_create(lv_scr_act());
+    labelGasResistance = lv_label_create(screen_main);
     lv_label_set_text(labelGasResistance, "Gas R: --");
     lv_obj_set_style_text_font(labelGasResistance, &lv_font_montserrat_30, 0);
 
     // Temperature
-    labelTemperature = lv_label_create(lv_scr_act());
+    labelTemperature = lv_label_create(screen_main);
     lv_label_set_text(labelTemperature, "Temp: --");
     lv_obj_set_style_text_font(labelTemperature, &lv_font_montserrat_30, 0);
 
     // Humidity
-    labelHumidity = lv_label_create(lv_scr_act());
+    labelHumidity = lv_label_create(screen_main);
     lv_label_set_text(labelHumidity, "Hum: --");
     lv_obj_set_style_text_font(labelHumidity, &lv_font_montserrat_30, 0);
 
     // Pressure
-    labelPressure = lv_label_create(lv_scr_act());
+    labelPressure = lv_label_create(screen_main);
     lv_label_set_text(labelPressure, "Press: --");
     lv_obj_set_style_text_font(labelPressure, &lv_font_montserrat_30, 0);
 
     // IAQ
-    labelIAQ = lv_label_create(lv_scr_act());
+    labelIAQ = lv_label_create(screen_main);
     lv_label_set_text(labelIAQ, "IAQ: --");
     lv_obj_set_style_text_font(labelIAQ, &lv_font_montserrat_30, 0);
 
@@ -137,4 +147,8 @@ void remove_logo(lv_obj_t * logo){
     lv_obj_del(logo);
 }
 
+
+void attach_gesture(lv_obj_t *scr, lv_event_cb_t event_cb) {
+    lv_obj_add_event_cb(scr, event_cb, LV_EVENT_GESTURE, NULL);
+}
 
