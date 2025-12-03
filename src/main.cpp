@@ -26,11 +26,6 @@ static bool screenIsOff = false;
 
 static esp_panel::drivers::LCD *lcd_ptr = nullptr;
 
-lv_obj_t *labelTemperature;
-lv_obj_t *labelHumidity;
-lv_obj_t *labelPressure;
-lv_obj_t *labelIAQ;
-lv_obj_t *labelGasResistance;
 
 static void touch_wake_cb(lv_event_t *e)
 {
@@ -60,6 +55,7 @@ using namespace esp_panel::drivers;
 using namespace esp_panel::board;
 
 
+int currentScreen = 0;
 
 void notifyCallback(
     NimBLERemoteCharacteristic* characteristic,
@@ -105,25 +101,10 @@ void notifyCallback(
     if (iaqIndex != -1) {
         iaq = msg.substring(iaqIndex + 4).toFloat();
     }
-
     
 
     lvgl_port_lock(-1);
-    char buf[32];
-    snprintf(buf, sizeof(buf), "Temp: %.2f C", temperature);
-    lv_label_set_text(labelTemperature, buf);
-
-    snprintf(buf, sizeof(buf), "Hum: %.2f %%", humidity);
-    lv_label_set_text(labelHumidity, buf);
-
-    snprintf(buf, sizeof(buf), "Pres: %.2f Pa" , pressure);
-    lv_label_set_text(labelPressure, buf);
-
-    snprintf(buf, sizeof(buf), "R: %.2f Ohm", gasResistance);
-    lv_label_set_text(labelGasResistance, buf);
-
-    snprintf(buf, sizeof(buf), "IAQ: %.2f", iaq);
-    lv_label_set_text(labelIAQ, buf);
+    update_labels(temperature, humidity, pressure, gasResistance, iaq);
     lvgl_port_unlock();
     Serial.printf("✅ Parsed -> Temp: %.2f  Hum: %.2f Press %2.f Gas R %2.f IAQ: %.2f\n", temperature, humidity, pressure, gasResistance, iaq);
 }
@@ -168,6 +149,55 @@ static void LongPressStartCb(void *button_handle, void *usr_data) {
 }
 
 
+// lv_obj_t *screen_main;
+lv_obj_t *screen_details;
+lv_obj_t *screen_settings;
+
+void screen(){
+    
+
+    // Create SCREEN 2
+    screen_details = lv_obj_create(NULL);
+    lv_obj_t *label_details = lv_label_create(screen_details);
+    lv_label_set_text(label_details, "DETAIL SCREEN");
+    lv_obj_center(label_details);
+}
+
+static void gesture_event_cb(lv_event_t * e)
+{
+    if(lv_event_get_code(e) != LV_EVENT_GESTURE) return;
+
+    lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
+
+    if(dir == LV_DIR_RIGHT) {
+        Serial.println("➡️  Swipe RIGHT");
+        Serial.println(currentScreen);
+
+        if(currentScreen == 0) {
+            screen();
+            lv_disp_load_scr(screen_details);
+            currentScreen = 1;
+        }
+        else if(currentScreen == 1) {
+            lv_disp_load_scr(screen_details);
+            currentScreen = 2;
+        }
+    }
+
+    else if(dir == LV_DIR_LEFT) {
+        Serial.println("⬅️  Swipe LEFT");
+        Serial.println(currentScreen);
+
+        if(currentScreen == 2) {
+            lv_disp_load_scr(screen_details);
+            currentScreen = 1;
+        }
+        else if(currentScreen == 1) {
+            lv_disp_load_scr(screen_details);
+            currentScreen = 0;
+        }
+    }
+}
 
 
 void setup()
@@ -204,7 +234,12 @@ void setup()
     
     Serial.println("Initializing LVGL");
     lvgl_port_init(board->getLCD(), board->getTouch());
+    
+    lv_obj_t *logo = get_logo_no_shadow();
     lv_obj_add_event_cb(lv_scr_act(), touch_wake_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(lv_scr_act(), gesture_event_cb, LV_EVENT_GESTURE, NULL);
+
+
 
     /*knob initialization*/
     Serial.println("Initialize Knob device");
@@ -218,56 +253,21 @@ void setup()
     btn->attachSingleClickEventCb(&SingleClickCb, NULL);
     btn->attachDoubleClickEventCb(&DoubleClickCb, NULL);
     btn->attachLongPressStartEventCb(&LongPressStartCb, NULL);
+    
 
     delay(5000);
-    
+    remove_logo(logo);
+    show_loading();
     
     startBLEScan();
-
+    
     Serial.println("Creating UI");
     /* Lock the mutex due to the LVGL APIs are not thread-safe */
-    lvgl_port_lock(-1);
-    // ui_create_tech_background();
-
-    labelGasResistance = lv_label_create(lv_scr_act());
-    lv_label_set_text(labelGasResistance, "Gas R: --");
-    lv_obj_set_style_text_font(labelGasResistance, &lv_font_montserrat_30, 0);
-    // lv_obj_align(labelGasResistance, LV_ALIGN_CENTER, 0, -40);
-        
-    labelTemperature = lv_label_create(lv_scr_act());
-    lv_label_set_text(labelTemperature, "Temp: --");
-    lv_obj_set_style_text_font(labelTemperature, &lv_font_montserrat_30, 0);
-    // lv_obj_align(labelTemperature, LV_ALIGN_CENTER, 0, -20);
-
-    labelHumidity = lv_label_create(lv_scr_act());
-    lv_label_set_text(labelHumidity, "Hum: --");
-    lv_obj_set_style_text_font(labelHumidity, &lv_font_montserrat_30, 0);
-    // lv_obj_align(labelHumidity, LV_ALIGN_CENTER, 0, 20);
-
-    labelPressure = lv_label_create(lv_scr_act());
-    lv_label_set_text(labelPressure, "Press: --");
-    lv_obj_set_style_text_font(labelPressure, &lv_font_montserrat_30, 0);
-    // lv_obj_align(labelPressure, LV_ALIGN_CENTER, 0, 60);
-
-    labelIAQ = lv_label_create(lv_scr_act());
-    lv_label_set_text(labelIAQ, "IAQ: --");
-    lv_obj_set_style_text_font(labelIAQ, &lv_font_montserrat_30, 0);
-    // lv_obj_align(labelIAQ, LV_ALIGN_CENTER, 0, 80);
+    lv_coord_t sw = lv_disp_get_hor_res(NULL);
+    lv_coord_t sh = lv_disp_get_ver_res(NULL);
+    Serial.printf("LVGL screen: %d x %d\n", sw, sh);
 
 
-    int yStart = -80;   // first label offset from center
-    int spacing = 40;   // vertical space between labels
-
-    lv_obj_align(labelGasResistance, LV_ALIGN_CENTER, 0, yStart);
-    lv_obj_align(labelTemperature, LV_ALIGN_CENTER, 0, yStart + spacing);
-    lv_obj_align(labelHumidity, LV_ALIGN_CENTER, 0, yStart + spacing*2);
-    lv_obj_align(labelPressure, LV_ALIGN_CENTER, 0, yStart + spacing*3);
-    lv_obj_align(labelIAQ, LV_ALIGN_CENTER, 0, yStart + spacing*4);
-
-
-
-    /* Release the mutex */
-    lvgl_port_unlock();
 }
 
 void loop()
@@ -275,6 +275,8 @@ void loop()
     targetDevice = getTargetDevice();
     if (targetDevice != nullptr && (client == nullptr || !client->isConnected())) {
         client = connectToServer(notifyCallback);
+        hide_loading();
+        create_labels_ui();
     } 
     delay(1000);
 
@@ -286,5 +288,4 @@ void loop()
         }
     }
 
-    Serial.println("debug");
 }
