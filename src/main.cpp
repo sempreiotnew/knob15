@@ -23,31 +23,14 @@ float temperature = 0, pressure = 0, humidity = 0, iaq = 0, gasResistance = 0, c
 static unsigned long lastTouchMillis = 0;
 static const unsigned long SCREEN_TIMEOUT_MS = 60000UL; // 1 minute
 static bool screenIsOff = false;
+static bool gestureHandled = false;
 
 static esp_panel::drivers::LCD *lcd_ptr = nullptr;
 
 static void gesture_event_cb(lv_event_t * e);
 static void touch_wake_cb(lv_event_t *e);
+static void gesture_release_cb(lv_event_t * e);
 
-static void touch_wake_cb(lv_event_t *e)
-{
-    lastTouchMillis = millis();
-
-    Serial.println("Screen TOUCHED");
-    if (screenIsOff && lcd_ptr) {
-        // Restore brightness
-        lcd_ptr->setDisplayOnOff(true);
-        screenIsOff = false;
-        Serial.println("💡 SCREEN ON (touch)");
-    }
-}
-
-/**
-/* To use the built-in examples and demos of LVGL uncomment the includes below respectively.
- * You also need to copy `lvgl/examples` to `lvgl/src/examples`. Similarly for the demos `lvgl/demos` to `lvgl/src/demos`.
- */
-// #include <demos/lv_demos.h>
-// #include <examples/lv_examples.h>
 
 #define GPIO_NUM_KNOB_PIN_A     6
 #define GPIO_NUM_KNOB_PIN_B     5
@@ -157,8 +140,9 @@ lv_obj_t *screen_details;
 lv_obj_t *screen_settings;
 
 void set_call_back(lv_obj_t *src){
-    attach_gesture(src, touch_wake_cb);
-    attach_gesture(src, gesture_event_cb);
+    attach_gesture(src, touch_wake_cb, LV_EVENT_PRESSED);
+    attach_gesture(src, gesture_event_cb, LV_EVENT_GESTURE);
+    attach_gesture(src, gesture_release_cb, LV_EVENT_RELEASED);
 }
 
 void screen(){
@@ -173,44 +157,47 @@ void screen(){
 }
 
 
+static void touch_wake_cb(lv_event_t *e)
+{
+    lastTouchMillis = millis();
 
+    Serial.println("Screen TOUCHED");
+    if (screenIsOff && lcd_ptr) {
+        // Restore brightness
+        lcd_ptr->setDisplayOnOff(true);
+        screenIsOff = false;
+        Serial.println("💡 SCREEN ON (touch)");
+    }
+}
 
 static void gesture_event_cb(lv_event_t * e)
 {
-    if(lv_event_get_code(e) != LV_EVENT_GESTURE) return;
+    if (gestureHandled) return;
 
-    lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
+    lv_indev_t * indev = lv_indev_get_act();
+    if (!indev) return;
+
+    lv_dir_t dir = lv_indev_get_gesture_dir(indev);
 
     if(dir == LV_DIR_RIGHT) {
         Serial.println("➡️  Swipe RIGHT");
-        Serial.println(currentScreen);
-
+        gestureHandled = true;
+        
         if(currentScreen == 0) {
             screen();
             lv_disp_load_scr(screen_details);
             currentScreen = 1;
-        }
+        } 
         else if(currentScreen == 1) {
             lv_disp_load_scr(screen_main);
             currentScreen = 0;
         }
     }
-
-    // else if(dir == LV_DIR_LEFT) {
-    //     Serial.println("⬅️  Swipe LEFT");
-    //     Serial.println(currentScreen);
-
-    //     if(currentScreen == 2) {
-    //         lv_disp_load_scr(screen_details);
-    //         currentScreen = 1;
-    //     }
-    //     else if(currentScreen == 1) {
-    //         lv_disp_load_scr(screen_details);
-    //         currentScreen = 0;
-    //     }
-    // }
 }
 
+static void gesture_release_cb(lv_event_t * e) {
+    gestureHandled = false;
+}
 
 
 

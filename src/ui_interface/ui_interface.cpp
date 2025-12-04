@@ -148,7 +148,7 @@ void remove_logo(lv_obj_t * logo){
 }
 
 
-void attach_gesture(lv_obj_t *scr, lv_event_cb_t event_cb) {
-    lv_obj_add_event_cb(scr, event_cb, LV_EVENT_GESTURE, NULL);
+void attach_gesture(lv_obj_t *scr, lv_event_cb_t event_cb, lv_event_code_t event_gesture) {
+    lv_obj_add_event_cb(scr, event_cb, event_gesture, NULL);
 }
 

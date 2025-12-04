@@ -20,4 +20,4 @@ lv_obj_t *get_logo_no_shadow();
 void remove_logo(lv_obj_t * logo);
 void screen();
 lv_obj_t * create_main_screen();
-void attach_gesture(lv_obj_t *scr, lv_event_cb_t event_cb);
+void attach_gesture(lv_obj_t *scr, lv_event_cb_t event_cb, lv_event_code_t event_gesture);
