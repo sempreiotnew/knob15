@@ -18,7 +18,7 @@
 // static NimBLEAdvertisedDevice* targetDevice = nullptr;
 static const NimBLEAdvertisedDevice* targetDevice = nullptr;
 static NimBLEClient* client = nullptr;
-float temperature = 0, pressure = 0, humidity = 0, iaq = 0, gasResistance = 0, co2 = 0, voc = 0;
+float temperature = 0, pressure = 0, humidity = 0, pressure_sea = 0;
 
 static unsigned long lastTouchMillis = 0;
 static const unsigned long SCREEN_TIMEOUT_MS = 60000UL; // 1 minute
@@ -60,10 +60,8 @@ void notifyCallback(
     int tIndex = msg.indexOf("T:");
     int hIndex = msg.indexOf("H:");
     int pIndex = msg.indexOf("P:");
-    int gasResistanceIndex = msg.indexOf("GR:");
-    int co2Index = msg.indexOf("CO2:");
-    int vocIndex = msg.indexOf("VOC:");
-    int iaqIndex = msg.indexOf("IAQ:");
+    int psIndex = msg.indexOf("GR:");
+
 
     if (tIndex != -1) {
         temperature = msg.substring(tIndex + 2, msg.indexOf(",", tIndex)).toFloat();
@@ -74,24 +72,16 @@ void notifyCallback(
     if (pIndex != -1) {
         pressure = msg.substring(pIndex + 2, msg.indexOf(",", pIndex)).toFloat();
     }
-    if (gasResistanceIndex != -1) {
-        gasResistance = msg.substring(gasResistanceIndex + 3, msg.indexOf(",", gasResistanceIndex)).toFloat();
+    if (psIndex != -1) {
+        pressure_sea = msg.substring(psIndex + 3, msg.indexOf(",", psIndex)).toFloat();
     }
-    if (co2Index != -1) {
-        co2 = msg.substring(co2Index + 4, msg.indexOf(",", co2Index)).toFloat();
-    }
-    if (vocIndex != -1) {
-        voc = msg.substring(vocIndex + 4, msg.indexOf(",", vocIndex)).toFloat();
-    }
-    if (iaqIndex != -1) {
-        iaq = msg.substring(iaqIndex + 4).toFloat();
-    }
+    
     
 
     lvgl_port_lock(-1);
-    update_labels(temperature, humidity, pressure, gasResistance, iaq);
+    update_labels(temperature, humidity, pressure, pressure_sea);
     lvgl_port_unlock();
-    Serial.printf("✅ Parsed -> Temp: %.2f  Hum: %.2f Press %2.f Gas R %2.f IAQ: %.2f\n", temperature, humidity, pressure, gasResistance, iaq);
+    Serial.printf("✅ Parsed -> Temp: %.2f  Hum: %.2f Press %2.f Press Ss %2.f\n", temperature, humidity, pressure, pressure_sea);
 }
 
 
@@ -188,7 +178,14 @@ static void gesture_event_cb(lv_event_t * e)
             lv_disp_load_scr(screen_details);
             currentScreen = 1;
         } 
-        else if(currentScreen == 1) {
+        // else if(currentScreen == 1) {
+        //     lv_disp_load_scr(screen_main);
+        //     currentScreen = 0;
+        // }
+    }
+
+    if(dir == LV_DIR_LEFT){
+        if(currentScreen == 1) {
             lv_disp_load_scr(screen_main);
             currentScreen = 0;
         }
